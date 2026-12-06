@@ -1,0 +1,72 @@
+"""Summarize your latest unread Gmail messages (read-only, via IMAP).
+
+Setup:
+  1. Enable 2-Step Verification on your Google account.
+  2. Create an App Password: https://myaccount.google.com/apppasswords
+  3. Set env vars:
+       $env:GMAIL_ADDRESS="you@gmail.com"
+       $env:GMAIL_APP_PASSWORD="xxxx xxxx xxxx xxxx"
+       $env:GEMINI_API_KEY="..."
+Usage:
+  python gmail_summarizer.py          # latest 5 unread
+  python gmail_summarizer.py 10       # latest 10 unread
+Emails are only read, never modified or deleted.
+"""
+import email
+import imaplib
+import json
+import os
+import sys
+from email.header import decode_header, make_header
+
+from summarize import summarize
+
+MAX_CHARS = 6000
+
+
+def get_body(msg: email.message.Message) -> str:
+    if msg.is_multipart():
+        for part in msg.walk():
+            if part.get_content_type() == "text/plain" and not part.get_filename():
+                return decode_part(part)
+        return ""
+    return decode_part(msg)
+
+
+def decode_part(part: email.message.Message) -> str:
+    payload = part.get_payload(decode=True) or b""
+    return payload.decode(part.get_content_charset() or "utf-8", errors="replace")
+
+
+def main() -> None:
+    address = os.environ.get("GMAIL_ADDRESS")
+    password = os.environ.get("GMAIL_APP_PASSWORD")
+    api_key = os.environ.get("GEMINI_API_KEY")
+    if not (address and password and api_key):
+        sys.exit("Set GMAIL_ADDRESS, GMAIL_APP_PASSWORD and GEMINI_API_KEY first.")
+    limit = int(sys.argv[1]) if len(sys.argv) > 1 else 5
+
+    with imaplib.IMAP4_SSL("imap.gmail.com") as imap:
+        imap.login(address, password.replace(" ", ""))
+        imap.select("INBOX", readonly=True)  # readonly: does not mark mail as read
+        _, data = imap.search(None, "UNSEEN")
+        ids = data[0].split()[-limit:]
+        if not ids:
+            print("No unread emails.")
+            return
+        for num in reversed(ids):
+            _, msg_data = imap.fetch(num, "(BODY.PEEK[])")
+            msg = email.message_from_bytes(msg_data[0][1])
+            subject = str(make_header(decode_header(msg.get("Subject", ""))))
+            sender = str(make_header(decode_header(msg.get("From", ""))))
+            body = get_body(msg)[:MAX_CHARS]
+            print(f"\n=== {subject}\nFrom: {sender}")
+            if not body.strip():
+                print("(no plain-text body)")
+                continue
+            result = summarize(f"Subject: {subject}\n\n{body}", api_key)
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()

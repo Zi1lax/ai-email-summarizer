@@ -18,6 +18,14 @@ $env:GEMINI_API_KEY="your_key"          # get one at https://aistudio.google.com
 python summarize.py sample_email.txt    # or: Get-Content email.txt | python summarize.py
 ```
 
+## Summarize your real Gmail (read-only)
+```powershell
+$env:GMAIL_ADDRESS="you@gmail.com"
+$env:GMAIL_APP_PASSWORD="xxxx xxxx xxxx xxxx"   # https://myaccount.google.com/apppasswords (needs 2-Step Verification)
+python gmail_summarizer.py 5                     # latest 5 unread emails
+```
+Emails are only read (IMAP read-only), never modified or deleted.
+
 ## Options
 - `GEMINI_MODEL` (default `gemini-flash-latest`): choose another model.
   Run `python list_models.py` to see which models your key can use.
