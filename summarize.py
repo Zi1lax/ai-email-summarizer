@@ -25,7 +25,7 @@ def summarize(text: str, api_key: str) -> dict:
         "contents": [{"parts": [{"text": PROMPT + text}]}],
         "generationConfig": {"responseMimeType": "application/json"},
     }
-    r = requests.post(URL, params={"key": api_key}, json=body, timeout=60)
+    r = requests.post(URL, headers={"x-goog-api-key": api_key}, json=body, timeout=60)
     r.raise_for_status()
     raw = r.json()["candidates"][0]["content"]["parts"][0]["text"]
     return json.loads(raw)
