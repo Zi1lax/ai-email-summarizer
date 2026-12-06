@@ -34,6 +34,15 @@ python gmail_summarizer.py 5
 ```
 Treat the webhook URL like a password (anyone with it can post to your channel).
 
+## Run automatically every day (Windows)
+1. Copy `.env.example` to `.env` and fill in your values (`.env` is git-ignored).
+2. Test: `python gmail_summarizer.py 3` (reads `.env` automatically).
+3. Schedule `run_daily.bat` (edit the Python path inside if needed), e.g. daily at 19:00:
+   ```powershell
+   schtasks /Create /TN "EmailSummarizerDaily" /TR "C:\full\path\to\run_daily.bat" /SC DAILY /ST 19:00
+   ```
+Output is appended to `run.log`. The PC must be on at that time.
+
 ## Options
 - `GEMINI_MODEL` (default `gemini-flash-latest,gemini-3.1-flash-lite,gemini-3.6-flash`): one model or a comma-separated list. If a model is overloaded (503) or unavailable, the next one is tried.
   Run `python list_models.py` to see which models your key can use.

@@ -52,7 +52,22 @@ def send_discord(items: list[str]) -> None:
     print("\nSent digest to Discord.")
 
 
+def load_env() -> None:
+    """Load KEY=VALUE lines from .env next to this file (real env vars win)."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
+    if not os.path.exists(path):
+        return
+    with open(path, encoding="utf-8-sig") as f:
+        for line in f:
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, value = line.split("=", 1)
+            os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+
+
 def main() -> None:
+    load_env()
     address = os.environ.get("GMAIL_ADDRESS")
     password = os.environ.get("GMAIL_APP_PASSWORD")
     api_key = os.environ.get("GEMINI_API_KEY")
