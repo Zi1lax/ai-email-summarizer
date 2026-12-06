@@ -2,10 +2,28 @@
 
 Summarizes an email into a short summary, action items and priority using the Gemini API.
 
+Example output:
+```json
+{
+  "summary": "Team members must submit Q4 numbers by Friday noon ...",
+  "action_items": ["Send Q4 numbers by Friday noon", "Book the meeting room for Thursday's review"],
+  "priority": "high"
+}
+```
+
 ## Setup
-```
+```powershell
 pip install -r requirements.txt
-set GEMINI_API_KEY=your_key      # PowerShell: $env:GEMINI_API_KEY="your_key"
-python summarize.py sample_email.txt
+$env:GEMINI_API_KEY="your_key"          # get one at https://aistudio.google.com/apikey
+python summarize.py sample_email.txt    # or: Get-Content email.txt | python summarize.py
 ```
-Never commit your API key.
+
+## Options
+- `GEMINI_MODEL` (default `gemini-flash-latest`): choose another model.
+  Run `python list_models.py` to see which models your key can use.
+- The script retries automatically on timeouts and HTTP 429/500/503.
+  Newer models can take a minute or more to respond.
+
+## Notes
+- The API key is sent in the `x-goog-api-key` header (required for AI Studio `AQ.` keys).
+- Never commit your API key. If it leaks, delete it in AI Studio and create a new one.
