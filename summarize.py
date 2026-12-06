@@ -11,8 +11,15 @@ import time
 
 import requests
 
-MODEL = os.environ.get("GEMINI_MODEL", "gemini-flash-latest")
-URL = f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent"
+# GEMINI_MODEL may be a comma-separated list; models are tried in order.
+MODELS = [
+    m.strip()
+    for m in os.environ.get(
+        "GEMINI_MODEL", "gemini-flash-latest,gemini-3.1-flash-lite,gemini-3.6-flash"
+    ).split(",")
+    if m.strip()
+]
+BASE = "https://generativelanguage.googleapis.com/v1beta/models"
 
 PROMPT = (
     "Summarize the email below. Reply in JSON with keys: "
@@ -26,24 +33,31 @@ def summarize(text: str, api_key: str) -> dict:
         "contents": [{"parts": [{"text": PROMPT + text}]}],
         "generationConfig": {"responseMimeType": "application/json"},
     }
-    r = None
-    for attempt in range(4):
-        try:
-            r = requests.post(
-                URL, headers={"x-goog-api-key": api_key}, json=body, timeout=(10, 180)
-            )
-        except requests.exceptions.Timeout:
-            print(f"Timeout (attempt {attempt + 1}/4), retrying...", file=sys.stderr)
-            continue
-        if r.status_code not in (429, 500, 503):
-            break
-        print(f"HTTP {r.status_code} (attempt {attempt + 1}/4), retrying...", file=sys.stderr)
-        time.sleep(2**attempt)
-    if r is None:
-        sys.exit(f"No response from {MODEL}: timed out. Try another model (GEMINI_MODEL).")
-    r.raise_for_status()
-    raw = r.json()["candidates"][0]["content"]["parts"][0]["text"]
-    return json.loads(raw)
+    last = "no attempt made"
+    for model in MODELS:
+        for attempt in range(3):
+            try:
+                r = requests.post(
+                    f"{BASE}/{model}:generateContent",
+                    headers={"x-goog-api-key": api_key},
+                    json=body,
+                    timeout=(10, 120),
+                )
+            except requests.exceptions.Timeout:
+                last = f"{model}: timeout"
+            else:
+                if r.status_code in (429, 500, 503):
+                    last = f"{model}: HTTP {r.status_code}"
+                elif r.ok:
+                    raw = r.json()["candidates"][0]["content"]["parts"][0]["text"]
+                    return json.loads(raw)
+                else:
+                    last = f"{model}: HTTP {r.status_code}"
+                    break  # not transient (e.g. 404): go to next model
+            print(f"{last} (attempt {attempt + 1}/3), retrying...", file=sys.stderr)
+            time.sleep(2 * (attempt + 1))
+        print(f"Switching model after: {last}", file=sys.stderr)
+    raise RuntimeError(f"All models failed. Last error: {last}")
 
 
 def main() -> None:

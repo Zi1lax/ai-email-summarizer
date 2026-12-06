@@ -27,7 +27,7 @@ python gmail_summarizer.py 5                     # latest 5 unread emails
 Emails are only read (IMAP read-only), never modified or deleted.
 
 ## Options
-- `GEMINI_MODEL` (default `gemini-flash-latest`): choose another model.
+- `GEMINI_MODEL` (default `gemini-flash-latest,gemini-3.1-flash-lite,gemini-3.6-flash`): one model or a comma-separated list. If a model is overloaded (503) or unavailable, the next one is tried.
   Run `python list_models.py` to see which models your key can use.
 - The script retries automatically on timeouts and HTTP 429/500/503.
   Newer models can take a minute or more to respond.

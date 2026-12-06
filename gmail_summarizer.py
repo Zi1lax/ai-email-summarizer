@@ -64,7 +64,11 @@ def main() -> None:
             if not body.strip():
                 print("(no plain-text body)")
                 continue
-            result = summarize(f"Subject: {subject}\n\n{body}", api_key)
+            try:
+                result = summarize(f"Subject: {subject}\n\n{body}", api_key)
+            except Exception as e:  # keep going with the next email
+                print(f"(could not summarize: {e})")
+                continue
             print(json.dumps(result, ensure_ascii=False, indent=2))
 
 
