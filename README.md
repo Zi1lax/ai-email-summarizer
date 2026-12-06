@@ -26,6 +26,14 @@ python gmail_summarizer.py 5                     # latest 5 unread emails
 ```
 Emails are only read (IMAP read-only), never modified or deleted.
 
+## Send the digest to Discord (optional)
+Create a webhook: Discord channel → Edit Channel → Integrations → Webhooks → New Webhook → Copy URL.
+```powershell
+$env:DISCORD_WEBHOOK_URL="https://discord.com/api/webhooks/..."
+python gmail_summarizer.py 5
+```
+Treat the webhook URL like a password (anyone with it can post to your channel).
+
 ## Options
 - `GEMINI_MODEL` (default `gemini-flash-latest,gemini-3.1-flash-lite,gemini-3.6-flash`): one model or a comma-separated list. If a model is overloaded (503) or unavailable, the next one is tried.
   Run `python list_models.py` to see which models your key can use.

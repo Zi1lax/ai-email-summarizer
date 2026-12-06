@@ -19,6 +19,8 @@ import os
 import sys
 from email.header import decode_header, make_header
 
+import requests
+
 from summarize import summarize
 
 MAX_CHARS = 6000
@@ -38,6 +40,18 @@ def decode_part(part: email.message.Message) -> str:
     return payload.decode(part.get_content_charset() or "utf-8", errors="replace")
 
 
+def send_discord(items: list[str]) -> None:
+    """Post the digest to Discord if DISCORD_WEBHOOK_URL is set."""
+    url = os.environ.get("DISCORD_WEBHOOK_URL")
+    if not url or not items:
+        return
+    text = "📬 **Email digest**\n\n" + "\n\n".join(items)
+    for i in range(0, len(text), 1900):  # Discord limit is 2000 chars/message
+        r = requests.post(url, json={"content": text[i : i + 1900]}, timeout=30)
+        r.raise_for_status()
+    print("\nSent digest to Discord.")
+
+
 def main() -> None:
     address = os.environ.get("GMAIL_ADDRESS")
     password = os.environ.get("GMAIL_APP_PASSWORD")
@@ -45,6 +59,7 @@ def main() -> None:
     if not (address and password and api_key):
         sys.exit("Set GMAIL_ADDRESS, GMAIL_APP_PASSWORD and GEMINI_API_KEY first.")
     limit = int(sys.argv[1]) if len(sys.argv) > 1 else 5
+    digest: list[str] = []
 
     with imaplib.IMAP4_SSL("imap.gmail.com") as imap:
         imap.login(address, password.replace(" ", ""))
@@ -70,6 +85,11 @@ def main() -> None:
                 print(f"(could not summarize: {e})")
                 continue
             print(json.dumps(result, ensure_ascii=False, indent=2))
+            icon = {"high": "🔴", "medium": "🟡"}.get(result.get("priority"), "🟢")
+            lines = [f"{icon} **{subject}**", f"From: {sender}", result.get("summary", "")]
+            lines += [f"• {a}" for a in result.get("action_items", [])]
+            digest.append("\n".join(lines))
+    send_discord(digest)
 
 
 if __name__ == "__main__":
