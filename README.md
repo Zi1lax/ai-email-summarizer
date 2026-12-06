@@ -52,3 +52,6 @@ Output is appended to `run.log`. The PC must be on at that time.
 ## Notes
 - The API key is sent in the `x-goog-api-key` header (required for AI Studio `AQ.` keys).
 - Never commit your API key. If it leaks, delete it in AI Studio and create a new one.
+
+## No duplicates
+Summarized emails are remembered in `processed.json` (git-ignored) by Message-ID, so each email is summarized only once. Delete that file to re-summarize everything.

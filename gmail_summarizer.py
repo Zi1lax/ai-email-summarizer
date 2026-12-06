@@ -66,6 +66,22 @@ def load_env() -> None:
             os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
 
 
+SEEN_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "processed.json")
+
+
+def load_seen() -> set:
+    try:
+        with open(SEEN_FILE, encoding="utf-8") as f:
+            return set(json.load(f))
+    except (FileNotFoundError, json.JSONDecodeError):
+        return set()
+
+
+def save_seen(ids: set) -> None:
+    with open(SEEN_FILE, "w", encoding="utf-8") as f:
+        json.dump(sorted(ids)[-2000:], f)  # keep the file small
+
+
 def main() -> None:
     load_env()
     address = os.environ.get("GMAIL_ADDRESS")
@@ -75,36 +91,49 @@ def main() -> None:
         sys.exit("Set GMAIL_ADDRESS, GMAIL_APP_PASSWORD and GEMINI_API_KEY first.")
     limit = int(sys.argv[1]) if len(sys.argv) > 1 else 5
     digest: list[str] = []
+    seen = load_seen()
+    new_ids: list[str] = []
 
     with imaplib.IMAP4_SSL("imap.gmail.com") as imap:
         imap.login(address, password.replace(" ", ""))
         imap.select("INBOX", readonly=True)  # readonly: does not mark mail as read
         _, data = imap.search(None, "UNSEEN")
-        ids = data[0].split()[-limit:]
+        ids = data[0].split()
         if not ids:
             print("No unread emails.")
             return
-        for num in reversed(ids):
+        for num in reversed(ids):  # newest first
+            if len(new_ids) >= limit:
+                break
             _, msg_data = imap.fetch(num, "(BODY.PEEK[])")
             msg = email.message_from_bytes(msg_data[0][1])
+            msg_id = (msg.get("Message-ID") or "").strip() or f"imap-{num.decode()}"
+            if msg_id in seen:
+                continue  # already summarized in an earlier run
             subject = str(make_header(decode_header(msg.get("Subject", ""))))
             sender = str(make_header(decode_header(msg.get("From", ""))))
             body = get_body(msg)[:MAX_CHARS]
             print(f"\n=== {subject}\nFrom: {sender}")
             if not body.strip():
                 print("(no plain-text body)")
+                new_ids.append(msg_id)
                 continue
             try:
                 result = summarize(f"Subject: {subject}\n\n{body}", api_key)
-            except Exception as e:  # keep going with the next email
+            except Exception as e:  # not marked as seen, so it is retried next run
                 print(f"(could not summarize: {e})")
                 continue
+            new_ids.append(msg_id)
             print(json.dumps(result, ensure_ascii=False, indent=2))
             icon = {"high": "🔴", "medium": "🟡"}.get(result.get("priority"), "🟢")
             lines = [f"{icon} **{subject}**", f"From: {sender}", result.get("summary", "")]
             lines += [f"• {a}" for a in result.get("action_items", [])]
             digest.append("\n".join(lines))
+    if not new_ids:
+        print("\nNo new emails to summarize.")
+        return
     send_discord(digest)
+    save_seen(seen | set(new_ids))  # only after a successful send
 
 
 if __name__ == "__main__":
