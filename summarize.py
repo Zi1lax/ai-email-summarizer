@@ -26,11 +26,21 @@ def summarize(text: str, api_key: str) -> dict:
         "contents": [{"parts": [{"text": PROMPT + text}]}],
         "generationConfig": {"responseMimeType": "application/json"},
     }
-    for attempt in range(5):
-        r = requests.post(URL, headers={"x-goog-api-key": api_key}, json=body, timeout=60)
+    r = None
+    for attempt in range(4):
+        try:
+            r = requests.post(
+                URL, headers={"x-goog-api-key": api_key}, json=body, timeout=(10, 180)
+            )
+        except requests.exceptions.Timeout:
+            print(f"Timeout (attempt {attempt + 1}/4), retrying...", file=sys.stderr)
+            continue
         if r.status_code not in (429, 500, 503):
             break
-        time.sleep(2**attempt)  # server busy: wait 1, 2, 4, 8, 16 s and retry
+        print(f"HTTP {r.status_code} (attempt {attempt + 1}/4), retrying...", file=sys.stderr)
+        time.sleep(2**attempt)
+    if r is None:
+        sys.exit(f"No response from {MODEL}: timed out. Try another model (GEMINI_MODEL).")
     r.raise_for_status()
     raw = r.json()["candidates"][0]["content"]["parts"][0]["text"]
     return json.loads(raw)
