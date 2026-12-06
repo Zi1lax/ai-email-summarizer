@@ -7,6 +7,7 @@ Usage:
 import json
 import os
 import sys
+import time
 
 import requests
 
@@ -25,7 +26,11 @@ def summarize(text: str, api_key: str) -> dict:
         "contents": [{"parts": [{"text": PROMPT + text}]}],
         "generationConfig": {"responseMimeType": "application/json"},
     }
-    r = requests.post(URL, headers={"x-goog-api-key": api_key}, json=body, timeout=60)
+    for attempt in range(5):
+        r = requests.post(URL, headers={"x-goog-api-key": api_key}, json=body, timeout=60)
+        if r.status_code not in (429, 500, 503):
+            break
+        time.sleep(2**attempt)  # server busy: wait 1, 2, 4, 8, 16 s and retry
     r.raise_for_status()
     raw = r.json()["candidates"][0]["content"]["parts"][0]["text"]
     return json.loads(raw)
